@@ -28,3 +28,7 @@
 - [samegame-engine](https://github.com/triqui/samegame-engine)：同色连片、重力整理与持续补充思路。
 - [Match-3-Game](https://github.com/bakasladjan/Match-3-Game)：特殊方块、队列式连锁和分关目标。
 - [Spring-Festival-Crush](https://github.com/banghuazhao/Spring-Festival-Crush)：目标与障碍的多样化组合。
+
+## V22：果园远征
+
+从首页点「🧭 远征」进入。先在果实营地收集指定水果，再任选霜冻果窟或风暴果桥，终战前从三件遗物里选一件，对付会换盾的巨兽。每趟随机开局，也可用同一开局重试；远征存档与常规闯关完全分开。运行 `node tests/expedition.test.cjs` 验证。

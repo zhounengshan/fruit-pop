@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#171126">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="expedition.css?v=22">
+  <script defer src="expedition-engine.js?v=22"></script>
+  <script defer src="expedition.js?v=22"></script>
+  <title>果园远征 · 消灭水果</title>
+</head>
+<body>
+<main class="shell">
+  <header class="top"><a class="back" href="./">‹ 常规闯关</a><strong>果园远征</strong><button id="sound" class="minor" type="button" aria-label="音效" aria-pressed="false">🔇</button></header>
+  <section id="cover" class="cover">
+    <p class="eyebrow">消灭水果 / 独立玩法</p>
+    <div class="crest" aria-hidden="true"><span>✦</span>🍉<span>✧</span></div>
+    <h1>果园远征</h1>
+    <p>没有固定路线。收集果实，选秘境和遗物，再迎战会换盾的巨兽。</p>
+    <ol class="route" aria-label="远征路线"><li><b>01</b>果实营地</li><li><b>02</b>二选一秘境</li><li><b>03</b>换盾巨兽</li></ol>
+    <button id="start" type="button" class="primary">开始远征</button>
+    <p class="records" id="records"></p>
+  </section>
+  <section id="field" class="field" hidden>
+    <div class="fieldhead">
+      <p class="eyebrow" id="stage"></p>
+      <div class="stats"><span id="points"></span><b id="moves"></b></div>
+    </div>
+    <div class="brief">
+      <div class="objective"><strong id="objective"></strong><b id="tally"></b></div>
+      <p id="rules"></p><div class="track" role="progressbar" aria-label="目标进度"><span id="bar"></span></div>
+    </div>
+    <div id="board" class="board" aria-label="远征棋盘"></div>
+    <div class="below"><p id="status" aria-live="polite"></p><button id="hint" class="minor" type="button">💡 提示</button></div>
+  </section>
+  <section id="story" class="story" hidden aria-labelledby="storyTitle" tabindex="-1"></section>
+  <footer>远征独立存档 · 退出再打开，可从原处继续</footer>
+  <noscript>开启 JavaScript 后才能玩果园远征。</noscript>
+</main>
+</body>
+</html>

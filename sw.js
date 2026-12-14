@@ -1,6 +1,6 @@
-const CACHE = 'fruit-pop-v21';
+const CACHE = 'fruit-pop-v22';
 const PREFIX = 'fruit-pop-';
-const ASSETS = ['./','index.html','style.css?v=21','game.js?v=21','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','assets/music/orchard.mp3','assets/music/tropic.mp3','assets/music/sunset.mp3','assets/music/ice.mp3','assets/music/space.mp3'];
+const ASSETS = ['./','index.html','expedition.html','expedition.css?v=22','expedition-engine.js?v=22','expedition.js?v=22','style.css?v=22','game.js?v=22','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','assets/music/orchard.mp3','assets/music/tropic.mp3','assets/music/sunset.mp3','assets/music/ice.mp3','assets/music/space.mp3'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
@@ -20,6 +20,6 @@ self.addEventListener('fetch', event => {
   event.respondWith(update.then(result => result.response).catch(async () => {
     const cache = await caches.open(CACHE);
     return await cache.match(event.request) ||
-      (event.request.mode === 'navigate' && await cache.match('index.html')) || Response.error();
+      (event.request.mode === 'navigate' && await cache.match(new URL(event.request.url).pathname.endsWith('/expedition.html') ? 'expedition.html' : 'index.html')) || Response.error();
   }));
 });
