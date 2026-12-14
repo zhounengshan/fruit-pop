@@ -70,6 +70,7 @@
     bestSingleClear: 0,
     boss: null,
     pool: [], goal: null, moves: 0, collected: 0, cratesOpened: 0,
+    hint: null, undo: null, undoUsed: false,
     cleared: 0, hammers: 2, hammerArmed: false, roundToken: 0, finished: false
   };
 
@@ -96,6 +97,7 @@
     goalProgress: $('goalProgress'), moves: $('movesText'),
     menu: $('menuBtn'), menuModal: $('menuModal'), menuClose: $('menuClose'),
     hammer: $('hammerBtn'), hammerCount: $('hammerCount'), help: $('helpBtn'),
+    hint: $('hintBtn'), undo: $('undoBtn'),
     helpModal: $('helpModal'), helpClose: $('helpClose'), settle: $('settleBtn')
   };
 
@@ -336,6 +338,8 @@
   function startLevel() {
     state.roundToken++;
     state.finished = false;
+    state.undo = null;
+    state.undoUsed = false;
     state.moves = 0;
     state.collected = state.cratesOpened = state.cleared = 0;
     state.hammers = 2;
@@ -499,6 +503,8 @@
   }
 
   function render() {
+    const movable = hasMoves();
+    const hintKeys = new Set((state.hint?.cells || []).map(([r, c]) => r * state.cols + c));
     const selectedKeys = new Set((state.selected?.cells || []).map(([row, col]) => `${row},${col}`));
     const fragment = document.createDocumentFragment();
     el.board.style.setProperty('--cols', state.cols);
@@ -511,6 +517,7 @@
         const lock = state.locks[row]?.[col];
         const tone = !isSpecial && value != null ? fruitTone(value) : -1;
         button.className = `cell${value == null ? ' empty' : isSpecial ? specialClass : ` type-${value} fruit-tile tone-${tone}`}${lock ? ` locked-${lock}` : ''}${selectedKeys.has(`${row},${col}`) ? ' selected' : ''}`;
+        if (hintKeys.has(row * state.cols + col)) button.className += ' hinted';
         button.dataset.r = row;
         button.dataset.c = col;
         button.dataset.type = value == null ? '' : value;
@@ -550,10 +557,13 @@
     el.hammerCount.textContent = `${state.hammers} 次`;
     el.hammer.disabled = state.hammers <= 0 || state.finished;
     el.hammer.setAttribute('aria-pressed', String(state.hammerArmed));
-    el.settle.hidden = state.goal.kind !== 'classic' || hasMoves();
-    el.settle.disabled = state.locked || hasMoves();
+    el.settle.hidden = state.finished || state.goal.kind !== 'classic' || movable;
+    el.settle.disabled = state.locked;
     el.shuffleCount.textContent = `${state.shuffles} 次`;
-    el.shuffle.disabled = state.shuffles <= 0;
+    el.shuffle.disabled = state.finished || state.locked || state.shuffles <= 0;
+    el.hint.disabled = state.finished || state.locked;
+    el.undo.hidden = state.goal.kind !== 'classic';
+    el.undo.disabled = state.finished || state.locked || !state.undo;
     el.sound.textContent = state.sound ? '🔊' : '🔇';
     el.music.textContent = state.music ? '🎵' : '🚫';
     musicPlayer.volume = state.musicVolume * .72;
@@ -582,6 +592,7 @@
 
   function clearSelection() {
     state.selected = null;
+    state.hint = null;
     if (!el.previewBar) return;
     el.previewBar.classList.remove('ready');
     el.previewBar.hidden = true;
@@ -589,11 +600,69 @@
     el.previewScore.textContent = '';
   }
 
+  function showBoardNote(message, detail = '') {
+    el.previewBar.hidden = false;
+    el.previewBar.classList.add('ready');
+    el.previewText.textContent = message;
+    el.previewScore.textContent = detail;
+  }
+
+  function hintMove() {
+    if (state.locked || state.finished) return;
+    clearSelection();
+    state.hammerArmed = false;
+    const seen = new Set();
+    const target = state.goal.kind === 'boss' ? state.boss.fruit : state.goal.fruit;
+    let best = null;
+    for (const [r, c] of allCells()) {
+      if (seen.has(r * state.cols + c)) continue;
+      const raw = actionAt(r, c);
+      if (raw.cells.length < 2 && ![BOMB, SUPER_BOMB, ROCKET, RAINBOW].includes(raw.type)) continue;
+      const normal = raw.type < BOMB;
+      if (normal) raw.cells.forEach(([rr, cc]) => seen.add(rr * state.cols + cc));
+      const action = expandChain(raw);
+      const cells = new Set(action.cells.map(([rr, cc]) => rr * state.cols + cc));
+      let progress = 0;
+      for (const [rr, cc] of action.cells) {
+        if (target !== undefined && state.board[rr][cc] === target) progress++;
+        if (normal && state.goal.kind === 'rescue') {
+          for (const [nr, nc] of [[rr-1,cc],[rr+1,cc],[rr,cc-1],[rr,cc+1]]) {
+            if (state.board[nr]?.[nc] === CRATE) cells.add(nr * state.cols + nc);
+          }
+        }
+      }
+      if (state.goal.kind === 'rescue') {
+        progress = [...cells].filter(key => state.board[Math.floor(key / state.cols)][key % state.cols] === CRATE).length;
+      }
+      const rank = progress * 1000 + actionGain(action);
+      if (!best || rank > best.rank) best = {rank, cells: normal ? raw.cells : [[r,c]]};
+    }
+    state.hint = best;
+    render();
+    showBoardNote(best ? '试试发光的水果' :
+      state.shuffles > 0 || state.hammers > 0 || state.undo ? '没有可消组合。可试重排、锤子或撤回' : '没有可消组合');
+  }
+
+  const UNDO_FIELDS = ['moves', 'score', 'roundScore', 'collected', 'cratesOpened', 'cleared',
+    'combo', 'maxCombo', 'lastClearAt', 'feverMoves', 'specialsCreated', 'bestCombo', 'bestSingleClear'];
+
+  function undoMove() {
+    if (state.locked || state.finished || !state.undo) return;
+    Object.assign(state, state.undo);
+    state.undo = null;
+    state.undoUsed = true;
+    state.hammerArmed = false;
+    clearSelection();
+    render();
+    showBoardNote('已撤回上一步，本关仅可用一次');
+  }
+
   function actionGain(action) {
     return scoreFor(action.scoreCount ?? action.cells.length);
   }
 
   function selectAction(action) {
+    state.hint = null;
     state.selected = action;
     el.previewBar.classList.add('ready');
     el.previewBar.hidden = false;
@@ -659,6 +728,13 @@
   }
 
   function executeAction(action, originRow, originCol) {
+    if (state.goal.kind === 'classic' && !state.undoUsed) {
+      state.undo = action.hammer ? null : {
+        board: state.board.map(row => row.slice()),
+        locks: state.locks.map(row => row.slice()),
+        ...Object.fromEntries(UNDO_FIELDS.map(key => [key, state[key]]))
+      };
+    }
     state.locked = true;
     if (!action.hammer) state.moves++;
     const token = state.roundToken;
@@ -717,11 +793,15 @@
     setTimeout(() => {
       if (token !== state.roundToken) return;
       collapse();
-      if (state.goal.refill && !goalWon()) refillBoard();
-      render();
+      let recovered = false;
+      if (state.goal.refill && !goalWon()) {
+        refillBoard();
+        if (state.moves < state.goal.limit && !hasMoves()) recovered = connectPair();
+      }
       state.locked = false;
-      el.settle.disabled = hasMoves();
+      render();
       checkState();
+      if (recovered && !state.finished) showBoardNote('补果后已接出一组，不扣步数');
     }, action.comboType ? 360 : 260);
   }
 
@@ -824,8 +904,10 @@
     if (state.goal.kind !== 'classic' && goalWon()) return finishRound(true);
     if (state.goal.limit != null && state.moves >= state.goal.limit) return finishRound(false);
     if (!hasMoves()) {
-      if (remainingCount() > 0 && (state.shuffles > 0 || state.hammers > 0)) {
-        el.tip.textContent = '暂时无可消组合：用重排或锤子打开局面';
+      if (remainingCount() > 0 && (state.hammers > 0 || state.undo || (state.shuffles > 0 && canConnectPair()))) {
+        showBoardNote(state.goal.kind === 'classic'
+          ? '残局：用道具再清，或直接结算'
+          : '暂无可消组合，试试重排或锤子');
         return;
       }
       finishRound();
@@ -853,39 +935,72 @@
     setTimeout(() => { if (token === state.roundToken) showResult(win); }, state.bonus > 0 ? 750 : 320);
   }
 
+  function freeFruits() {
+    return allCells().filter(([r,c]) => state.board[r][c] < BOMB && !state.locks[r][c]);
+  }
+
+  // Find a swap using existing unlocked fruits; never overwrite crates or locks.
+  function pairSwap(cells = freeFruits()) {
+    const spots = new Set(cells.map(([r,c]) => r * state.cols + c));
+    const byType = new Map();
+    for (const [r,c] of cells) {
+      const type = state.board[r][c];
+      if (!byType.has(type)) byType.set(type, []);
+      byType.get(type).push([r,c]);
+    }
+    for (const [r,c] of cells) {
+      const same = byType.get(state.board[r][c]);
+      if (same.length < 2) continue;
+      for (const [nr,nc] of [[r-1,c],[r+1,c],[r,c-1],[r,c+1]]) {
+        if (nr < 0 || nr >= state.rows || nc < 0 || nc >= state.cols || !spots.has(nr * state.cols + nc)) continue;
+        const donor = same.find(([sr,sc]) => sr !== r || sc !== c);
+        return [[nr,nc], donor];
+      }
+    }
+    return null;
+  }
+
+  function canConnectPair() { return pairSwap() !== null; }
+
+  function connectPair() {
+    const swap = pairSwap();
+    if (!swap) return false;
+    const [[ar,ac],[br,bc]] = swap;
+    [state.board[ar][ac], state.board[br][bc]] = [state.board[br][bc], state.board[ar][ac]];
+    return true;
+  }
+
   function shuffle() {
     startMusic();
-    if (state.locked || state.shuffles <= 0) return;
+    if (state.locked || state.finished || state.shuffles <= 0) return;
     clearSelection();
-    const values = [];
-    for (let row = 0; row < state.rows; row++) for (let col = 0; col < state.cols; col++) {
-      if (state.board[row][col] != null) values.push([state.board[row][col], state.locks[row][col]]);
+    state.hammerArmed = false;
+    const cells = freeFruits();
+    if (cells.length < 2 || (!hasMoves() && !canConnectPair())) {
+      render();
+      showBoardNote('剩下的水果重排也凑不成一组，不扣次数');
+      return;
     }
+    const before = cells.map(([r,c]) => state.board[r][c]);
+    const values = before.slice();
     for (let index = values.length - 1; index > 0; index--) {
       const target = Math.floor(Math.random() * (index + 1));
       [values[index], values[target]] = [values[target], values[index]];
     }
-    let index = 0;
-    for (let row = state.rows - 1; row >= 0; row--) {
-      for (let col = 0; col < state.cols; col++) {
-        const pair = values[index++];
-        state.board[row][col] = pair?.[0] ?? null;
-        state.locks[row][col] = pair?.[1] ?? null;
-      }
+    cells.forEach(([r,c], i) => { state.board[r][c] = values[i]; });
+    if (!hasMoves()) connectPair();
+    if (!hasMoves() || cells.every(([r,c], i) => state.board[r][c] === before[i])) {
+      cells.forEach(([r,c], i) => { state.board[r][c] = before[i]; });
+      render();
+      showBoardNote('这次没有排出新组合，不扣次数');
+      return;
     }
+    state.undo = null;
     state.shuffles--;
     state.shufflesUsed++;
-    if (!hasMoves() && values.length > 1) {
-      const firstStandard = values.find(pair => pair[0] < BOMB)?.[0] ?? state.pool[0];
-      state.board[state.rows - 1][0] = firstStandard;
-      state.board[state.rows - 1][1] = firstStandard;
-      state.locks[state.rows - 1][0] = null;
-      state.locks[state.rows - 1][1] = null;
-    }
     buzz(45);
     render();
-    el.tip.textContent = '水果位置已重排';
-    checkState();
+    showBoardNote('水果已重排，障碍和道具保留原位');
   }
 
   function starRating(win) {
@@ -1120,6 +1235,8 @@
 
   el.board.addEventListener('click', tapCell);
   el.shuffle.addEventListener('click', shuffle);
+  el.hint.addEventListener('click', hintMove);
+  el.undo.addEventListener('click', undoMove);
   el.restart.addEventListener('click', restartLevel);
   el.modalAction.addEventListener('click', modalAction);
   el.settings.addEventListener('click', openSettings);
@@ -1157,6 +1274,6 @@
   });
   document.addEventListener('pointerdown', startMusic, { once: true });
 
-  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js?v=20').catch(() => {}));
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js?v=21').catch(() => {}));
   load();
 })();

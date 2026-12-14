@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="style.css?v=20" />
+  <link rel="stylesheet" href="style.css?v=21" />
   <title>消灭水果</title>
 </head>
 <body data-theme="orchard">
@@ -45,6 +45,8 @@
 
     <section class="controls">
       <button id="shuffleBtn" class="control-button"><span>🔀</span><b>重排</b><small id="shuffleCount">3 次</small></button>
+      <button id="hintBtn" class="control-button"><span aria-hidden="true">💡</span><b>提示</b></button>
+      <button id="undoBtn" class="control-button" hidden><span aria-hidden="true">↶</span><b>撤回</b></button>
       <button id="hammerBtn" class="control-button" aria-pressed="false"><span>🔨</span><b>锤子</b><small id="hammerCount">2 次</small></button>
     </section>
 
@@ -138,6 +140,6 @@
       <button id="helpClose" class="primary-button">开始冒险</button>
     </div>
   </div>
-  <script src="game.js?v=20"></script>
+  <script src="game.js?v=21"></script>
 </body>
 </html>

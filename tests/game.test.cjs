@@ -20,7 +20,7 @@ function boot(saved = {}, failStorage = false) {
     Audio:class {paused=true;play(){return Promise.resolve();}pause(){}},
     setTimeout(fn,delay){timers.push({fn,delay});}};
   const source = fs.readFileSync(require.resolve('../game.js'),'utf8').replace('  load();',
-    '  globalThis.testGame = {state, el, startLevel, load, save, actionAt, expandChain, executeAction, collapse, refillBoard, hasMoves, checkState, finishRound, modalAction, remainingCount, goalWon, fruitPool, fruitTone, render, showCollection, BOMB, SUPER_BOMB, ROCKET, RAINBOW, CRATE}; load();');
+    '  globalThis.testGame = {state, el, startLevel, load, save, actionAt, expandChain, executeAction, collapse, refillBoard, hasMoves, checkState, finishRound, modalAction, remainingCount, goalWon, shuffle, hintMove, undoMove, connectPair, fruitPool, fruitTone, render, showCollection, BOMB, SUPER_BOMB, ROCKET, RAINBOW, CRATE}; load();');
   vm.runInNewContext(source,context);
   const api = context.testGame;
   api.state.sound = api.state.music = false;
@@ -114,4 +114,33 @@ assert.doesNotThrow(()=>boot({level:5},true));
 g.state.level=2;g.startLevel();empty(g);g.state.board[9][0]=0;
 g.state.shuffles=0;g.state.hammers=0;g.state.roundScore=99999;g.state.collected=0;
 g.checkState();g.flush();assert.equal(g.el.modalAction.dataset.win,'0');
-console.log('PASS: 1000 levels, 20-fruit rotation, old saves, collapse conservation, special thresholds, chain reactions, objectives, refill, moves, storage and stale timers');
+// Undo restores the exact arrangement, score and counters without refreshing the board.
+g.state.level=1;g.startLevel();empty(g);
+g.state.board[9].splice(0,4,0,0,1,1);
+g.state.board[8][0]=1;g.state.locks[8][0]='ice';
+const oldBoard=JSON.stringify(g.state.board), oldLocks=JSON.stringify(g.state.locks), oldScore=g.state.score;
+act(g,9,0);assert.equal(g.state.moves,1);g.undoMove();
+assert.equal(JSON.stringify(g.state.board),oldBoard);assert.equal(JSON.stringify(g.state.locks),oldLocks);
+assert.equal(g.state.score,oldScore);assert.equal(g.state.moves,0);
+act(g,9,0);g.undoMove();assert.equal(g.state.moves,1);
+// A free hint picks the objective fruit rather than a bigger irrelevant group.
+g.state.level=2;g.startLevel();empty(g);
+const wish=g.state.goal.fruit, other=g.state.pool.find(v=>v!==wish);
+g.state.board[9].splice(0,6,wish,wish,null,other,other,other);
+const snapshot=JSON.stringify(g.state.board);g.hintMove();
+assert.equal(g.state.hint.cells[0][1],0);assert.equal(g.state.moves,0);assert.equal(JSON.stringify(g.state.board),snapshot);
+// Refill a full checkerboard deadlock, including an untouched crate and ice.
+g.state.level=3;g.startLevel();empty(g);
+for(let r=0;r<10;r++) for(let c=0;c<8;c++) g.state.board[r][c]=(r+c)%2;
+g.state.board[0][0]=g.CRATE;g.state.locks[0][1]='ice';
+const multiset=()=>Array.from(g.state.board.flat()).sort().join(',');
+const beforeSwap=multiset();assert.equal(g.hasMoves(),false);
+assert.equal(g.connectPair(),true);assert.ok(g.hasMoves());
+assert.equal(multiset(),beforeSwap);assert.equal(g.state.board[0][0],g.CRATE);
+assert.equal(g.state.locks[0][1],'ice');assert.equal(g.state.board[0][1],1);
+for(let n=0;n<30;n++) { g.state.shuffles=3;g.shuffle();assert.ok(g.hasMoves());assert.equal(multiset(),beforeSwap);assert.equal(g.state.board[0][0],g.CRATE); }
+// Impossible singletons are never converted into a pair, and cost nothing to try.
+g.state.level=1;g.startLevel();empty(g);g.state.board[9].splice(0,3,0,g.CRATE,1);
+const noPair=JSON.stringify(g.state.board);const credits=g.state.shuffles;g.shuffle();
+assert.equal(JSON.stringify(g.state.board),noPair);assert.equal(g.state.shuffles,credits);
+console.log('PASS: 1000 levels, 20-fruit rotation, old saves, collapse conservation, special thresholds, chain reactions, objectives, refill, moves, storage, stale timers, undo, objective hints and fair reshuffles');

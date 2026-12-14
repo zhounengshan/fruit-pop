@@ -243,3 +243,10 @@ body.fever .board { box-shadow: inset 0 1px #ffffff1e, 0 0 28px #ff7b3766, 0 18p
 .preview-bar { margin-top:10px; }
 .fever-panel { margin-top:10px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* Compact touch tools and an outline which doesn't change each fruit's colour. */
+.controls { display:flex; gap:6px; }
+.controls .control-button { flex:1 1 0; min-width:0; min-height:44px; padding:5px 2px; gap:2px; flex-wrap:wrap; }
+.controls .control-button[hidden] { display:none; }
+.controls .control-button small { flex-basis:100%; line-height:1; }
+.cell.hinted { outline:3px solid #fff6a4; outline-offset:-3px; box-shadow:0 0 8px #ffd666; z-index:2; }
