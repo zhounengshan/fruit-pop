@@ -11,7 +11,7 @@
     storm: {name:'风暴果桥', icon:'⚡', target:8, moves:17}
   };
   const RELICS = {
-    fuse:{name:'短引信', icon:'🧨', detail:'终战：连消 5 个就生成炸弹，通常要 8 个。'},
+    fuse:{name:'短引信', icon:'🧨', detail:'终战：连消 4 个就生成炸弹，通常要 6 个。'},
     flint:{name:'暖阳石', icon:'☀️', detail:'终战：阻挡巨兽的冻结反击。'},
     pack:{name:'远征口粮', icon:'🎒', detail:'终战：额外获得 5 步。'}
   };
@@ -84,6 +84,7 @@
       const kind=c&&roll<.34 ? left : r&&roll<.54 ? above : fruit(s);
       s.board.push({kind,ice:false});
     }
+    if(stage===1) s.board[SIZE-W+3]={kind:BOMB,ice:false};
     if (stage===2 && s.route==='ice') {
       const spots=Array.from({length:SIZE-2*W},(_,i)=>i+W);
       for (let n=0;n<s.target;n++) {
@@ -117,23 +118,35 @@
     }
   }
 
-  function preview(s,i) {
+  function preview(s,i,land=i) {
+    if(!Number.isInteger(i)||i<0||i>=SIZE||!Number.isInteger(land)||land<0||land>=SIZE) return null;
     const tile=s.board[i];
-    if (!tile || tile.ice) return null;
+    if (!tile || tile.ice || (tile.kind!==BOMB&&land!==i)) return null;
     const direct=tile.kind===BOMB ? [] : group(s,i);
     if (tile.kind!==BOMB && direct.length<2) return null;
-    const popped=new Set(direct), thaw=new Set(), fired=new Set();
-    const pending=tile.kind===BOMB?[i]:[];
+    const popped=new Set(direct), thaw=new Set(), fired=new Set(), waves=[];
+    const pending=[];
+    const merged=tile.kind===BOMB&&land!==i&&s.board[land].kind===BOMB;
+    if(tile.kind===BOMB) {
+      popped.add(i);fired.add(i);
+      if(merged) {popped.add(land);fired.add(land);}
+      pending.push({center:land,radius:merged?2:1,merge:merged});
+    }
     while(pending.length) {
-      const j=pending.pop();
-      if(fired.has(j)) continue;
-      fired.add(j);
-      const [r,c]=point(j);
-      for(let nr=Math.max(0,r-1);nr<=Math.min(H-1,r+1);nr++) {
-        for(let nc=Math.max(0,c-1);nc<=Math.min(W-1,c+1);nc++) {
+      const wave=pending.shift(), j=wave.center;
+      waves.push(wave);
+      const [r,c]=point(j), rad=wave.radius;
+      for(let nr=Math.max(0,r-rad);nr<=Math.min(H-1,r+rad);nr++) {
+        for(let nc=Math.max(0,c-rad);nc<=Math.min(W-1,c+rad);nc++) {
           const k=nr*W+nc, t=s.board[k];
           if(t.ice) thaw.add(k);
-          else { popped.add(k); if(t.kind===BOMB&&!fired.has(k)) pending.push(k); }
+          else {
+            popped.add(k);
+            if(t.kind===BOMB&&!fired.has(k)) {
+              fired.add(k);
+              pending.push({center:k,radius:1,merge:false});
+            }
+          }
         }
       }
     }
@@ -143,14 +156,14 @@
     if (s.stage===1) gain=targetCount;
     else if (s.stage===2) gain=s.route==='ice' ? thaw.size : (direct.length>=8?2:direct.length>=5?1:0)+fired.size;
     else gain=targetCount+(direct.length>=5?2:0)+fired.size*2;
-    const threshold=s.relic==='fuse'?5:8;
-    return {popped:[...popped],thaw:[...thaw],fired:fired.size,gain,direct:direct.length,bomb:direct.length>=threshold,
+    const threshold=s.relic==='fuse'?4:6;
+    return {popped:[...popped],thaw:[...thaw],fired:fired.size,waves,merged,from:i,land,gain,direct:direct.length,bomb:direct.length>=threshold,
       points:popped.size*10+gain*20+fired.size*65+(direct.length>=5?30:0)};
   }
 
-  function play(s,i) {
+  function play(s,i,land=i) {
     if (s.status!=='playing' || !Number.isInteger(i) || i<0 || i>=SIZE) return null;
-    const effect=preview(s,i);
+    const effect=preview(s,i,land);
     if (!effect) return null;
     s.turn++;s.totalMoves++;s.moves--;
     s.progress+=effect.gain;

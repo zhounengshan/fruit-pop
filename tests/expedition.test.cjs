@@ -56,3 +56,20 @@ assert.equal(new Set(effect.popped).size,effect.popped.length);
 const end=fixture();end.moves=1;end.progress=end.target-1;end.board[0]={kind:E.BOMB,ice:false};
 E.play(end,0);assert.equal(end.status,'won');assert.equal(end.moves,0);assert.equal(E.play(end,0),null);
 console.log('PASS: 240 runs, both routes, all relics, deterministic resume, boss shields, chain, last-move win');
+// A bomb can travel across the whole board; merge two for a 5×5 area,
+// then trigger an extra bomb exactly once. No action is charged for preview.
+const aimed=fixture();
+aimed.board=Array.from({length:E.SIZE},()=>({kind:0,ice:false}));
+const source=0, destination=3*E.W+3, extra=destination+2;
+for(const i of [source,destination,extra])aimed.board[i]={kind:E.BOMB,ice:false};
+const snap=clone(aimed), plan=E.preview(aimed,source,destination);
+assert.deepEqual(aimed,snap);
+assert.equal(plan.merged,true);assert.equal(plan.fired,3);
+assert.deepEqual(plan.waves.map(w=>[w.center,w.radius]),[[destination,2],[extra,1]]);
+assert.ok(plan.popped.includes(source)&&plan.popped.includes(destination+2*E.W));
+assert.equal(E.play(aimed,source,-1),null);
+assert.equal(aimed.moves,snap.moves);
+const hit=E.play(aimed,source,destination);
+assert.equal(hit.merged,true);assert.equal(aimed.moves,snap.moves-1);
+assert.equal(E.start(123).board.filter(t=>t.kind===E.BOMB).length,1);
+console.log('PASS: aimed throw, 5×5 merge, real chain, no step lost on preview');

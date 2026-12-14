@@ -1,6 +1,6 @@
-const CACHE = 'fruit-pop-v22';
+const CACHE = 'fruit-pop-v23';
 const PREFIX = 'fruit-pop-';
-const ASSETS = ['./','index.html','expedition.html','expedition.css?v=22','expedition-engine.js?v=22','expedition.js?v=22','style.css?v=22','game.js?v=22','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','assets/music/orchard.mp3','assets/music/tropic.mp3','assets/music/sunset.mp3','assets/music/ice.mp3','assets/music/space.mp3'];
+const ASSETS = ['./','index.html','expedition.html','expedition.css?v=23','expedition-engine.js?v=23','expedition-fx.js?v=23','expedition.js?v=23','style.css?v=23','game.js?v=23','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','assets/music/orchard.mp3','assets/music/tropic.mp3','assets/music/sunset.mp3','assets/music/ice.mp3','assets/music/space.mp3'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
 });

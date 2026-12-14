@@ -889,13 +889,24 @@
       el.board.classList.add('impact');
       setTimeout(() => el.board.classList.remove('impact'), 380);
     }
-    if (action.type >= BOMB || action.comboType) {
-      const wave = document.createElement('i');
-      wave.className = `blast-wave${action.type === SUPER_BOMB || action.comboType === 'super-super' ? ' super' : ''}`;
-      wave.style.left = `${x}px`;
-      wave.style.top = `${y}px`;
-      document.body.appendChild(wave);
-      setTimeout(() => wave.remove(), 720);
+    if (action.type >= BOMB || action.comboType || action.scoreCount >= 10) {
+      const strong = action.type === SUPER_BOMB || action.comboType === 'super-super' || action.scoreCount >= 20;
+      const secondary = action.cells.filter(([r,c]) =>
+        (r !== row || c !== col) && [BOMB, SUPER_BOMB, ROCKET, RAINBOW].includes(state.board[r]?.[c])
+      ).slice(0, 4);
+      [[row,col],...secondary].forEach(([r,c],index) => {
+        const tile = el.board.children[r * state.cols + c];
+        if (!tile) return;
+        const area = tile.getBoundingClientRect();
+        const wave = document.createElement('i');
+        wave.className = `blast-wave${strong ? ' super' : ''}`;
+        wave.style.left = `${area.left + area.width / 2}px`;
+        wave.style.top = `${area.top + area.height / 2}px`;
+        wave.style.animationDelay = `${index * 54}ms`;
+        wave.setAttribute('aria-hidden','true');
+        document.body.appendChild(wave);
+        setTimeout(() => wave.remove(), 720 + index * 54);
+      });
     }
   }
 
@@ -1274,6 +1285,6 @@
   });
   document.addEventListener('pointerdown', startMusic, { once: true });
 
-  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js?v=22').catch(() => {}));
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js?v=23').catch(() => {}));
   load();
 })();
